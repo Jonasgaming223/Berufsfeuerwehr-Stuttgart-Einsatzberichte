@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BF Stuttgart - Internes Einsatzsystem</title>
+    <style>
+        :root { 
+            --bf-red: #b22222; 
+            --dark-bg: #121212; 
+            --card-bg: #ffffff;
+            --gold: #ffd700;
+            --danger: #dc3545;
+            --category-bg: #f0f0f0;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background-color: var(--dark-bg); 
+            color: #333; 
+            margin: 0; padding: 0; 
+            display: flex; flex-direction: column; min-height: 100vh;
+        }
+
+        #login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.8)), url('https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Wappen_der_Stadt_Stuttgart.svg/1200px-Wappen_der_Stadt_Stuttgart.svg.png');
+            background-size: contain; background-position: center; background-repeat: no-repeat;
+            display: flex; align-items: center; justify-content: center; z-index: 2000;
+        }
+        
+        .login-card {
+            background: var(--card-bg); padding: 40px; border-radius: 12px;
+            width: 90%; max-width: 400px; text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        header { background: var(--bf-red); color: white; padding: 15px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        nav { background: #222; display: flex; justify-content: center; padding: 10px; }
+        nav button { background: none; border: 1px solid #fff; color: white; padding: 8px 15px; cursor: pointer; border-radius: 5px; }
+
+        .container { max-width: 850px; margin: 20px auto; padding: 0 20px; flex: 1; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); margin-bottom: 25px; }
+        
+        h2 { color: var(--bf-red); margin-top: 0; border-bottom: 2px solid var(--bf-red); padding-bottom: 10px; }
+        h3.section-title { color: white; margin-top: 40px; border-left: 4px solid var(--bf-red); padding-left: 10px; }
+        
+        label { display: block; margin-top: 15px; font-weight: bold; font-size: 0.9rem; }
+        input, textarea { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        
+        .selection-group { background: var(--category-bg); padding: 10px; border-radius: 5px; margin-top: 5px; }
+        .selection-label { font-size: 0.75rem; color: #666; text-transform: uppercase; margin-bottom: 5px; font-weight: bold; }
+        .grid-selection { display: flex; flex-wrap: wrap; gap: 6px; }
+        
+        .s-btn { 
+            background: #fff; border: 1px solid #ccc; padding: 6px 10px; 
+            border-radius: 4px; cursor: pointer; font-size: 0.8rem; transition: 0.2s;
+        }
+        .s-btn.selected { background: var(--bf-red); color: white; border-color: var(--bf-red); }
+
+        .btn-main { background: var(--bf-red); color: white; border: none; padding: 15px; width: 100%; font-weight: bold; cursor: pointer; border-radius: 5px; margin-top: 25px; font-size: 1rem; }
+        .el-badge { background: var(--gold); color: black; padding: 4px 10px; border-radius: 5px; font-weight: bold; font-size: 0.8rem; }
+        
+        .bericht-entry { background: #f9f9f9; border-left: 6px solid var(--bf-red); padding: 20px; margin-bottom: 15px; position: relative; border-radius: 5px; color: #333; }
+        .action-btns { position: absolute; top: 15px; right: 15px; }
+        .delete-btn { background: var(--danger); color: white; border: none; padding: 6px 12px; cursor: pointer; border-radius: 4px; font-size: 0.7rem; }
+
+        .hidden { display: none; }
+        .error { color: #d93025; font-weight: bold; margin-top: 15px; display: none; background: #fce8e6; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="login-overlay">
+    <div class="login-card">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Wappen_der_Stadt_Stuttgart.svg/1200px-Wappen_der_Stadt_Stuttgart.svg.png" width="80">
+        <h2>Einsatzleiter Login</h2>
+        <input type="text" id="log-name" placeholder="RP-Name">
+        <div style="display:flex; align-items:center; background:#eee; border-radius:5px; margin-top:5px; padding-left:10px;">
+            <span style="font-weight:bold; color:#666;">BFM-</span>
+            <input type="text" id="log-dn" placeholder="Zahl" style="margin-top:0; border:none; background:transparent;">
+        </div>
+        <input type="password" id="log-id" placeholder="Discord User ID">
+        <button class="btn-main" onclick="checkAuth()">Anmelden</button>
+        <div id="auth-error" class="error">ZUGRIFF VERWEIGERT</div>
+    </div>
+</div>
+
+<div id="dashboard" class="hidden">
+    <header>
+        <h1 style="margin:0;">Berufsfeuerwehr Stuttgart</h1>
+        <div id="user-display" style="margin-top:10px;"></div>
+    </header>
+
+    <nav>
+        <button onclick="location.reload()" style="border-color: #ff4d4d; color: #ff4d4d;">Logout</button>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+            <h2>Neuer Einsatzbericht</h2>
+            
+            <label>Einsatzort</label>
+            <input type="text" id="ort" placeholder="z.B. Hauptbahnhof">
+
+            <label>Einsatzstichwort</label>
+            <div class="selection-group">
+                <div class="grid-selection">
+                    <div class="s-btn" onclick="setStichwort(this, 'B1')">B1</div><div class="s-btn" onclick="setStichwort(this, 'B2')">B2</div><div class="s-btn" onclick="setStichwort(this, 'B3')">B3</div><div class="s-btn" onclick="setStichwort(this, 'B4')">B4</div><div class="s-btn" onclick="setStichwort(this, 'B5')">B5</div>
+                    <div class="s-btn" onclick="setStichwort(this, 'TH1')">TH1</div><div class="s-btn" onclick="setStichwort(this, 'TH2')">TH2</div><div class="s-btn" onclick="setStichwort(this, 'TH3')">TH3</div><div class="s-btn" onclick="setStichwort(this, 'TH4')">TH4</div><div class="s-btn" onclick="setStichwort(this, 'TH5')">TH5</div>
+                    <div class="s-btn" onclick="setStichwort(this, 'ABC1')">ABC1</div><div class="s-btn" onclick="setStichwort(this, 'ABC2')">ABC2</div><div class="s-btn" onclick="setStichwort(this, 'ABC3')">ABC3</div><div class="s-btn" onclick="setStichwort(this, 'ABC4')">ABC4</div><div class="s-btn" onclick="setStichwort(this, 'ABC5')">ABC5</div>
+                    <div class="s-btn" onclick="setStichwort(this, 'RD1')">RD1</div><div class="s-btn" onclick="setStichwort(this, 'RD2')">RD2</div><div class="s-btn" onclick="setStichwort(this, 'RD3')">RD3</div><div class="s-btn" onclick="setStichwort(this, 'RD4')">RD4</div><div class="s-btn" onclick="setStichwort(this, 'RD5')">RD5</div>
+                </div>
+            </div>
+            <input type="text" id="stichwort" placeholder="Stichwort..." readonly>
+
+            <label>Fahrzeuge</label>
+            <div class="selection-group">
+                <div class="grid-selection">
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/11-01')">01/11-01</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/46-01')">01/46-01</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/33-01')">01/33-01</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/42-01')">01/42-01</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/46-02')">01/46-02</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/42-02')">01/42-02</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/11-02')">01/11-02</div>
+                    <div class="s-btn v-btn" onclick="toggleVehicle(this, '01/11-03')">01/11-03</div>
+                </div>
+            </div>
+            <input type="text" id="fahrzeuge" placeholder="Fahrzeuge..." readonly>
+
+            <label>Info / Beteiligte</label>
+            <textarea id="beteiligte" rows="2" placeholder="Personal oder kurze Infos..."></textarea>
+            
+            <button class="btn-main" onclick="submitReport()">Bericht an Webhook senden</button>
+        </div>
+
+        <h3 class="section-title">Letzte Berichte (Lokal)</h3>
+        <div id="report-list"></div>
+    </div>
+</div>
+
+<script>
+    const ADMIN_IDS = ["1027169748020109352", "1395108846682247278", "1248968166126784577"];
+    const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1452987565035753556/8Xknd8VI_43VgwjVJOH8mf9aaa6bQZb9x88BeyPipw8cdG1pZfIvmWGFmN-doWOhG1X9";
+    
+    let activeUser = { name: "", dn: "" };
+    let selectedVehicles = [];
+
+    function setStichwort(btn, val) {
+        document.querySelectorAll('.s-btn:not(.v-btn)').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        document.getElementById('stichwort').value = val;
+    }
+
+    function toggleVehicle(btn, callsign) {
+        if (selectedVehicles.includes(callsign)) {
+            selectedVehicles = selectedVehicles.filter(v => v !== callsign);
+            btn.classList.remove('selected');
+        } else {
+            selectedVehicles.push(callsign);
+            btn.classList.add('selected');
+        }
+        document.getElementById('fahrzeuge').value = selectedVehicles.join(', ');
+    }
+
+    function checkAuth() {
+        const id = document.getElementById('log-id').value.trim();
+        const dnZahl = document.getElementById('log-dn').value.trim();
+        if (ADMIN_IDS.includes(id)) {
+            activeUser = { name: document.getElementById('log-name').value, dn: "BFM-" + dnZahl };
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('user-display').innerHTML = `<span class="el-badge">EINSATZLEITER</span> ${activeUser.name} (${activeUser.dn})`;
+            renderReports();
+        } else {
+            document.getElementById('auth-error').style.display = 'block';
+        }
+    }
+
+    async function submitReport() {
+        const report = {
+            id: Date.now(), author: activeUser.name, dn: activeUser.dn,
+            ort: document.getElementById('ort').value,
+            stichwort: document.getElementById('stichwort').value,
+            beteiligte: document.getElementById('beteiligte').value,
+            fahrzeuge: document.getElementById('fahrzeuge').value,
+            created: new Date().toLocaleString('de-DE')
+        };
+
+        if(!report.ort || !report.stichwort) return alert("Ort und Stichwort fehlen!");
+
+        const message = {
+            content: "🚨 **NEUER EINSATZBERICHT - BF STUTTGART**",
+            embeds: [{
+                title: report.stichwort,
+                color: 11674146,
+                fields: [
+                    { name: "📍 Ort", value: report.ort, inline: true },
+                    { name: "🚒 Einheiten", value: report.fahrzeuge || "Keine", inline: false },
+                    { name: "👥 Info", value: report.beteiligte || "Keine", inline: false },
+                    { name: "✍️ EL", value: `${report.author} (${report.dn})` }
+                ],
+                timestamp: new Date().toISOString()
+            }]
+        };
+
+        try {
+            await fetch(DISCORD_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) });
+            
+            let logs = JSON.parse(localStorage.getItem('stuttgart_logs')) || [];
+            logs.unshift(report);
+            localStorage.setItem('stuttgart_logs', JSON.stringify(logs));
+            
+            // Reset
+            document.getElementById('ort').value = "";
+            document.getElementById('stichwort').value = "";
+            document.getElementById('beteiligte').value = "";
+            document.getElementById('fahrzeuge').value = "";
+            selectedVehicles = [];
+            document.querySelectorAll('.s-btn').forEach(b => b.classList.remove('selected'));
+
+            alert("Bericht erfolgreich gesendet!");
+            renderReports();
+        } catch (e) { alert("Fehler beim Senden!"); }
+    }
+
+    function deleteReport(reportId) {
+        if(confirm("Löschen?")) {
+            let logs = JSON.parse(localStorage.getItem('stuttgart_logs')) || [];
+            logs = logs.filter(log => log.id !== reportId);
+            localStorage.setItem('stuttgart_logs', JSON.stringify(logs));
+            renderReports();
+        }
+    }
+
+    function renderReports() {
+        const container = document.getElementById('report-list');
+        const logs = JSON.parse(localStorage.getItem('stuttgart_logs')) || [];
+        container.innerHTML = logs.length === 0 ? "<p style='color:gray;'>Keine lokalen Berichte gespeichert.</p>" : "";
+        logs.forEach(log => {
+            const div = document.createElement('div');
+            div.className = "bericht-entry";
+            div.innerHTML = `
+                <div class="action-btns"><button class="delete-btn" onclick="deleteReport(${log.id})">Löschen</button></div>
+                <strong>${log.stichwort}</strong> - ${log.ort}<br>
+                <small>${log.fahrzeuge} | ${log.created}</small>
+            `;
+            container.appendChild(div);
+        });
+    }
+</script>
+</body>
+</html>
